@@ -209,7 +209,7 @@
     </div>
     <div class="field">
       <label for="loginDob">Date of birth (DDMMYYYY)</label>
-      <input id="loginDob" inputmode="numeric" autocomplete="off" placeholder="e.g. 10011997" maxlength="10">
+      <input id="loginDob" inputmode="numeric" autocomplete="off" placeholder="e.g. 01012000" maxlength="10">
     </div>
     <div class="login-err" id="loginErr"></div>
     <button class="btn primary wide" id="loginBtn" disabled>Connecting…</button>
@@ -343,12 +343,6 @@ const db = getFirestore(app);
 const usersCol = collection(db, "users");
 const tasksCol = collection(db, "tasks");
 
-const SEED_USERS = [
-  {name:"Pranay Chimmani",    dob:"10011997", admin:true},
-  {name:"Priyatham Chimmani", dob:"12051999", admin:true},
-  {name:"Sai Krishna Reddy",  dob:"02111996", admin:true}
-];
-
 const COLUMNS = [
   {id:"backlog",    name:"Backlog"},
   {id:"todo",       name:"To Do"},
@@ -361,7 +355,7 @@ const LS_SESSION = "team-planner-session-v2";
 const $ = (id) => document.getElementById(id);
 
 let users = [], tasks = [], me = null;
-let usersLoaded = false, tasksLoaded = false, seeded = false;
+let usersLoaded = false, tasksLoaded = false;
 let filterAssignee = "all", searchTerm = "";
 
 /* ---------------- helpers ---------------- */
@@ -399,11 +393,6 @@ onSnapshot(usersCol, (snap) => {
   users = snap.docs.map(d => ({slug:d.id, ...d.data()}))
     .sort((a,b)=>a.name.localeCompare(b.name));
   usersLoaded = true;
-  if(users.length===0 && !seeded){
-    seeded = true;
-    SEED_USERS.forEach(u => setDoc(doc(usersCol, slugify(u.name)), u).catch(console.error));
-    return; // snapshot will re-fire with the seeded users
-  }
   onData();
 }, (err) => { console.error(err); setSync("offline","Connection error"); });
 
@@ -441,6 +430,12 @@ function renderLoginNames(){
   const sel = $("loginName");
   const cur = sel.value;
   sel.innerHTML = "";
+  if(!users.length){
+    const o = document.createElement("option");
+    o.value = ""; o.textContent = "No members yet";
+    sel.appendChild(o);
+    return;
+  }
   users.forEach(u => {
     const o = document.createElement("option");
     o.value = u.name; o.textContent = u.name;
