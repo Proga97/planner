@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team Planner</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📋</text></svg>">
+<style>
+  :root{
+    --bg:#F2F4F6; --surface:#FFFFFF; --surface2:#E9EDF1; --ink:#1B2530;
+    --muted:#5C6B7A; --line:#D8DFE6; --accent:#0E7C7B; --accent-ink:#FFFFFF;
+    --hi:#C4443C; --med:#C98A1B; --low:#4A8A57; --danger:#C4443C;
+    --shadow:0 1px 3px rgba(20,30,40,.08),0 4px 14px rgba(20,30,40,.06);
+    --radius:10px;
+    --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --mono:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#12161C; --surface:#1A212A; --surface2:#232C37; --ink:#E6ECF2;
+      --muted:#8D9AA8; --line:#2C3742; --accent:#2FA8A5; --accent-ink:#0E1518;
+      --hi:#E06A62; --med:#D9A13F; --low:#6DAE7B; --danger:#E06A62;
+      --shadow:0 1px 3px rgba(0,0,0,.35),0 4px 14px rgba(0,0,0,.25);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--sans); font-size:14px; line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font:inherit; cursor:pointer}
+  input,select,textarea{
+    font:inherit; color:var(--ink); background:var(--surface);
+    border:1px solid var(--line); border-radius:8px; padding:8px 10px; width:100%;
+  }
+  input:focus,select:focus,textarea:focus,button:focus-visible{
+    outline:2px solid var(--accent); outline-offset:1px;
+  }
+  label{display:block; font-size:11px; font-weight:600; letter-spacing:.06em;
+    text-transform:uppercase; color:var(--muted); margin:0 0 5px}
+
+  /* ---------- login ---------- */
+  #loginView{
+    min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px;
+  }
+  .login-card{
+    width:100%; max-width:380px; background:var(--surface); border:1px solid var(--line);
+    border-radius:14px; padding:32px 28px; box-shadow:var(--shadow);
+  }
+  .login-card h1{margin:0 0 4px; font-size:22px; font-weight:700; letter-spacing:-.01em}
+  .login-card .sub{color:var(--muted); margin:0 0 24px}
+  .login-card .field{margin-bottom:16px}
+  .login-err{color:var(--danger); font-size:13px; min-height:18px; margin:4px 0 10px}
+  .btn{
+    display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line);
+    background:var(--surface); color:var(--ink); border-radius:8px; padding:8px 14px;
+    font-weight:600; white-space:nowrap;
+  }
+  .btn:hover{background:var(--surface2)}
+  .btn.primary{background:var(--accent); border-color:var(--accent); color:var(--accent-ink)}
+  .btn.primary:hover{filter:brightness(1.08)}
+  .btn.primary:disabled{opacity:.55; cursor:default}
+  .btn.danger{color:var(--danger); border-color:var(--danger)}
+  .btn.wide{width:100%; justify-content:center}
+  .btn.sm{padding:4px 10px; font-size:12.5px}
+
+  /* ---------- app chrome ---------- */
+  #boardView{display:none; min-height:100vh; flex-direction:column}
+  header.app{
+    display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+    padding:14px 20px; border-bottom:1px solid var(--line); background:var(--surface);
+  }
+  header.app .brand{font-size:17px; font-weight:700; letter-spacing:-.01em; margin-right:4px}
+  header.app .brand .dot{color:var(--accent)}
+  .syncstate{
+    display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:600;
+    color:var(--muted); letter-spacing:.04em;
+  }
+  .syncstate .bead{width:8px; height:8px; border-radius:50%; background:var(--muted); flex:none}
+  .syncstate.live .bead{background:var(--low)}
+  .syncstate.offline .bead{background:var(--hi)}
+  .spacer{flex:1}
+  .userchip{
+    display:inline-flex; align-items:center; gap:8px; padding:4px 10px 4px 4px;
+    border:1px solid var(--line); border-radius:99px; background:var(--surface2); font-weight:600;
+  }
+  .avatar{
+    width:26px; height:26px; border-radius:50%; display:inline-flex; align-items:center;
+    justify-content:center; font-size:11px; font-weight:700; color:var(--accent-ink);
+    background:var(--accent); flex:none;
+  }
+  .rolebadge{
+    font-size:10px; font-weight:700; letter-spacing:.07em; text-transform:uppercase;
+    color:var(--accent); border:1px solid var(--accent); border-radius:4px; padding:1px 5px;
+  }
+  .toolbar{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    padding:12px 20px 0;
+  }
+  .toolbar select{width:auto; padding:6px 28px 6px 10px}
+  .toolbar .search{width:200px; padding:6px 10px}
+
+  /* ---------- board ---------- */
+  .board{
+    flex:1; display:flex; gap:14px; align-items:flex-start;
+    padding:14px 20px 24px; overflow-x:auto;
+  }
+  .col{
+    flex:1 0 240px; max-width:320px; background:var(--surface2);
+    border:1px solid var(--line); border-radius:var(--radius);
+    display:flex; flex-direction:column; max-height:calc(100vh - 150px);
+  }
+  .col-head{
+    display:flex; align-items:center; gap:8px; padding:10px 12px;
+    font-size:11.5px; font-weight:700; letter-spacing:.07em; text-transform:uppercase;
+    color:var(--muted);
+  }
+  .col-head .count{
+    margin-left:auto; font-family:var(--mono); font-size:11px; background:var(--surface);
+    border:1px solid var(--line); border-radius:99px; padding:1px 7px; color:var(--muted);
+  }
+  .col-body{
+    padding:0 8px 8px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; min-height:60px;
+  }
+  .col.dragover{outline:2px dashed var(--accent); outline-offset:-2px}
+  .empty-hint{color:var(--muted); font-size:12.5px; text-align:center; padding:14px 6px}
+
+  .card{
+    background:var(--surface); border:1px solid var(--line); border-left:4px solid var(--line);
+    border-radius:8px; padding:10px 12px; box-shadow:var(--shadow); cursor:pointer;
+  }
+  .card.p-high{border-left-color:var(--hi)}
+  .card.p-medium{border-left-color:var(--med)}
+  .card.p-low{border-left-color:var(--low)}
+  .card[draggable="true"]{cursor:grab}
+  .card.dragging{opacity:.45}
+  .card h3{margin:0 0 6px; font-size:14px; font-weight:650; line-height:1.3}
+  .card .desc{color:var(--muted); font-size:12.5px; margin:0 0 8px;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+  .card .meta{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+  .card .who{display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:600}
+  .card .who .avatar{width:20px; height:20px; font-size:9px}
+  .due{font-family:var(--mono); font-size:11px; color:var(--muted);
+    border:1px solid var(--line); border-radius:5px; padding:1px 6px}
+  .due.overdue{color:var(--hi); border-color:var(--hi); font-weight:700}
+  .tags{display:flex; gap:4px; flex-wrap:wrap; margin-top:7px}
+  .tag{font-size:10.5px; font-weight:600; color:var(--accent);
+    background:color-mix(in srgb, var(--accent) 12%, transparent);
+    border-radius:4px; padding:1px 6px}
+  .lock{margin-left:auto; font-size:11px; color:var(--muted)}
+
+  /* ---------- modal ---------- */
+  .overlay{
+    position:fixed; inset:0; background:rgba(10,15,20,.45); display:none;
+    align-items:flex-start; justify-content:center; padding:6vh 16px; z-index:10; overflow-y:auto;
+  }
+  .overlay.open{display:flex}
+  .modal{
+    width:100%; max-width:480px; background:var(--surface); border:1px solid var(--line);
+    border-radius:14px; box-shadow:var(--shadow); padding:22px;
+  }
+  .modal h2{margin:0 0 16px; font-size:17px; font-weight:700}
+  .modal .row{display:flex; gap:12px}
+  .modal .row>div{flex:1}
+  .modal .field{margin-bottom:14px}
+  .modal .foot{display:flex; gap:10px; margin-top:18px; align-items:center}
+  .modal .foot .spacer{flex:1}
+  .readonly-note{
+    background:var(--surface2); border:1px solid var(--line); border-radius:8px;
+    padding:8px 12px; font-size:12.5px; color:var(--muted); margin-bottom:14px;
+  }
+  .createdby{font-size:12px; color:var(--muted); margin-top:6px}
+
+  /* members modal */
+  .member-list{display:flex; flex-direction:column; gap:8px; margin-bottom:18px;
+    max-height:40vh; overflow-y:auto}
+  .member-row{
+    display:flex; align-items:center; gap:10px; padding:8px 10px;
+    border:1px solid var(--line); border-radius:8px; background:var(--surface2);
+  }
+  .member-row .name{font-weight:600}
+  .member-row .spacer{flex:1}
+  .divider{border:none; border-top:1px solid var(--line); margin:16px 0}
+  .checkline{display:flex; align-items:center; gap:8px; font-size:13px}
+  .checkline input{width:auto}
+
+  @media (prefers-reduced-motion: no-preference){
+    .card{transition:box-shadow .15s, transform .15s}
+    .card:hover{transform:translateY(-1px)}
+  }
+  @media (max-width:700px){
+    .board{scroll-snap-type:x mandatory}
+    .col{flex:0 0 84vw; max-width:none; scroll-snap-align:start}
+  }
+</style>
+</head>
+<body>
+
+<!-- ======================= LOGIN ======================= -->
+<div id="loginView">
+  <div class="login-card">
+    <h1>Team Planner<span style="color:var(--accent)">.</span></h1>
+    <p class="sub">Sign in with your name and date of birth.</p>
+    <div class="field">
+      <label for="loginName">Name</label>
+      <select id="loginName"><option>Connecting…</option></select>
+    </div>
+    <div class="field">
+      <label for="loginDob">Date of birth (DDMMYYYY)</label>
+      <input id="loginDob" inputmode="numeric" autocomplete="off" placeholder="e.g. 10011997" maxlength="10">
+    </div>
+    <div class="login-err" id="loginErr"></div>
+    <button class="btn primary wide" id="loginBtn" disabled>Connecting…</button>
+  </div>
+</div>
+
+<!-- ======================= BOARD ======================= -->
+<div id="boardView">
+  <header class="app">
+    <span class="brand">Team Planner<span class="dot">.</span></span>
+    <span class="syncstate" id="syncState"><span class="bead"></span><span id="syncLabel">Connecting</span></span>
+    <span class="spacer"></span>
+    <button class="btn primary" id="newTaskBtn">+ New task</button>
+    <button class="btn" id="membersBtn" hidden>Members</button>
+    <button class="btn" id="exportBtn" title="Download a backup of the board as JSON">Backup</button>
+    <button class="btn" id="importBtn" title="Merge a board JSON backup into this board" hidden>Import</button>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+    <span class="userchip" id="userChip"></span>
+    <button class="btn sm" id="logoutBtn">Log out</button>
+  </header>
+
+  <div class="toolbar">
+    <select id="filterAssignee" aria-label="Filter by assignee"></select>
+    <input class="search" id="searchBox" type="search" placeholder="Search tasks…" aria-label="Search tasks">
+  </div>
+
+  <main class="board" id="board"></main>
+</div>
+
+<!-- ======================= TASK MODAL ======================= -->
+<div class="overlay" id="taskOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
+    <h2 id="taskModalTitle">New task</h2>
+    <div class="readonly-note" id="roNote" hidden>
+      You can view this task, but only its creator, its assignee, or an admin can change it.
+    </div>
+    <div class="field">
+      <label for="tTitle">Title</label>
+      <input id="tTitle" maxlength="120" placeholder="What needs doing?">
+    </div>
+    <div class="field">
+      <label for="tDesc">Description</label>
+      <textarea id="tDesc" rows="3" placeholder="Notes, links, context…"></textarea>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="tAssignee">Assignee</label>
+        <select id="tAssignee"></select>
+      </div>
+      <div class="field">
+        <label for="tDue">Due date</label>
+        <input id="tDue" type="date">
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="tPriority">Priority</label>
+        <select id="tPriority">
+          <option value="high">High</option>
+          <option value="medium" selected>Medium</option>
+          <option value="low">Low</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="tCol">Column</label>
+        <select id="tCol"></select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="tTags">Tags (comma-separated)</label>
+      <input id="tTags" placeholder="frontend, urgent">
+    </div>
+    <div class="createdby" id="tCreatedBy"></div>
+    <div class="foot">
+      <button class="btn danger" id="tDelete" hidden>Delete</button>
+      <span class="spacer"></span>
+      <button class="btn" id="tCancel">Cancel</button>
+      <button class="btn primary" id="tSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= MEMBERS MODAL ======================= -->
+<div class="overlay" id="membersOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="membersTitle">
+    <h2 id="membersTitle">Members</h2>
+    <div class="member-list" id="memberList"></div>
+    <hr class="divider">
+    <h2 style="font-size:14px">Add member</h2>
+    <div class="row">
+      <div class="field">
+        <label for="mName">Name</label>
+        <input id="mName" maxlength="60" placeholder="Full name">
+      </div>
+      <div class="field">
+        <label for="mDob">DOB (DDMMYYYY)</label>
+        <input id="mDob" inputmode="numeric" maxlength="10" placeholder="01012000">
+      </div>
+    </div>
+    <div class="field checkline">
+      <input type="checkbox" id="mAdmin">
+      <label for="mAdmin" style="margin:0; text-transform:none; font-size:13px; letter-spacing:0">Make admin (can manage members)</label>
+    </div>
+    <div class="login-err" id="mErr"></div>
+    <div class="foot">
+      <span class="spacer"></span>
+      <button class="btn" id="mClose">Close</button>
+      <button class="btn primary" id="mAdd">Add member</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getFirestore, collection, doc, onSnapshot,
+  setDoc, addDoc, updateDoc, deleteDoc
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyC8wqoHMSHL9_cyLr-m7l2D3PvQNSenTJg",
+  authDomain: "team-planner-81842.firebaseapp.com",
+  projectId: "team-planner-81842",
+  storageBucket: "team-planner-81842.firebasestorage.app",
+  messagingSenderId: "844591673252",
+  appId: "1:844591673252:web:eab371230e2e77e2fe5b31"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const usersCol = collection(db, "users");
+const tasksCol = collection(db, "tasks");
+
+const SEED_USERS = [
+  {name:"Pranay Chimmani",    dob:"10011997", admin:true},
+  {name:"Priyatham Chimmani", dob:"12051999", admin:true},
+  {name:"Sai Krishna Reddy",  dob:"02111996", admin:true}
+];
+
+const COLUMNS = [
+  {id:"backlog",    name:"Backlog"},
+  {id:"todo",       name:"To Do"},
+  {id:"inprogress", name:"In Progress"},
+  {id:"review",     name:"Review"},
+  {id:"done",       name:"Done"}
+];
+
+const LS_SESSION = "team-planner-session-v2";
+const $ = (id) => document.getElementById(id);
+
+let users = [], tasks = [], me = null;
+let usersLoaded = false, tasksLoaded = false, seeded = false;
+let filterAssignee = "all", searchTerm = "";
+
+/* ---------------- helpers ---------------- */
+const slugify = (name) => name.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+const normDob = (s) => String(s||"").replace(/\D/g,"");
+const findUser = (name) => users.find(u => u.name === name) || null;
+
+function initials(name){
+  const p = String(name||"").trim().split(/\s+/);
+  return ((p[0]?.[0]||"") + (p.length>1 ? p[p.length-1][0] : "")).toUpperCase();
+}
+function canEdit(task){
+  if(!me) return false;
+  if(me.admin) return true;
+  return task.createdBy===me.name || task.assignee===me.name;
+}
+function fmtDue(iso){
+  if(!iso) return "";
+  const d = new Date(iso+"T00:00:00");
+  return isNaN(d) ? iso : d.toLocaleDateString(undefined,{month:"short",day:"numeric"});
+}
+function isOverdue(task){
+  if(!task.due || task.col==="done") return false;
+  const today = new Date(); today.setHours(0,0,0,0);
+  return new Date(task.due+"T00:00:00") < today;
+}
+function setSync(mode, label){
+  const el = $("syncState");
+  el.className = "syncstate "+mode;
+  $("syncLabel").textContent = label;
+}
+
+/* ---------------- live data ---------------- */
+onSnapshot(usersCol, (snap) => {
+  users = snap.docs.map(d => ({slug:d.id, ...d.data()}))
+    .sort((a,b)=>a.name.localeCompare(b.name));
+  usersLoaded = true;
+  if(users.length===0 && !seeded){
+    seeded = true;
+    SEED_USERS.forEach(u => setDoc(doc(usersCol, slugify(u.name)), u).catch(console.error));
+    return; // snapshot will re-fire with the seeded users
+  }
+  onData();
+}, (err) => { console.error(err); setSync("offline","Connection error"); });
+
+onSnapshot(tasksCol, (snap) => {
+  tasks = snap.docs.map(d => ({id:d.id, ...d.data()}));
+  tasksLoaded = true;
+  onData();
+}, (err) => { console.error(err); setSync("offline","Connection error"); });
+
+window.addEventListener("online",  () => setSync("live","Live"));
+window.addEventListener("offline", () => setSync("offline","Offline"));
+
+function onData(){
+  if(!usersLoaded || !tasksLoaded) return;
+  setSync(navigator.onLine ? "live" : "offline", navigator.onLine ? "Live" : "Offline");
+
+  if(me){
+    const fresh = findUser(me.name);
+    if(!fresh){ logout(); return; }   // removed from the team remotely
+    me = fresh;
+  }else{
+    const savedName = localStorage.getItem(LS_SESSION);
+    const u = savedName && findUser(savedName);
+    if(u){ me = u; showBoard(); return; }
+  }
+
+  renderLoginNames();
+  $("loginBtn").disabled = false;
+  $("loginBtn").textContent = "Sign in";
+  if(me) showBoard();
+}
+
+/* ---------------- login ---------------- */
+function renderLoginNames(){
+  const sel = $("loginName");
+  const cur = sel.value;
+  sel.innerHTML = "";
+  users.forEach(u => {
+    const o = document.createElement("option");
+    o.value = u.name; o.textContent = u.name;
+    sel.appendChild(o);
+  });
+  if([...sel.options].some(o=>o.value===cur)) sel.value = cur;
+}
+
+function tryLogin(){
+  const u = findUser($("loginName").value);
+  const dob = normDob($("loginDob").value);
+  if(!u || !dob || u.dob !== dob){
+    $("loginErr").textContent = "That name and date of birth don't match.";
+    return;
+  }
+  $("loginErr").textContent = "";
+  $("loginDob").value = "";
+  me = u;
+  localStorage.setItem(LS_SESSION, u.name);
+  showBoard();
+}
+
+function logout(){
+  me = null;
+  localStorage.removeItem(LS_SESSION);
+  $("boardView").style.display = "none";
+  $("loginView").style.display = "flex";
+  renderLoginNames();
+}
+
+/* ---------------- board ---------------- */
+function showBoard(){
+  $("loginView").style.display = "none";
+  $("boardView").style.display = "flex";
+  $("membersBtn").hidden = !me.admin;
+  $("importBtn").hidden = !me.admin;
+  const chip = $("userChip");
+  chip.innerHTML = "";
+  const av = document.createElement("span"); av.className="avatar"; av.textContent = initials(me.name);
+  chip.appendChild(av);
+  chip.appendChild(document.createTextNode(me.name));
+  if(me.admin){
+    const b = document.createElement("span"); b.className="rolebadge"; b.textContent="Admin";
+    chip.appendChild(b);
+  }
+  renderFilter();
+  renderBoard();
+}
+
+function renderFilter(){
+  const sel = $("filterAssignee");
+  const cur = filterAssignee;
+  sel.innerHTML = "";
+  const mk = (v,t)=>{ const o=document.createElement("option"); o.value=v; o.textContent=t; sel.appendChild(o); };
+  mk("all","Everyone's tasks");
+  mk("__mine__","My tasks");
+  users.forEach(u => mk(u.name, u.name));
+  sel.value = cur;
+  if(sel.selectedIndex<0) sel.value="all";
+}
+
+function taskVisible(t){
+  if(filterAssignee==="__mine__" && t.assignee!==me.name && t.createdBy!==me.name) return false;
+  if(filterAssignee!=="all" && filterAssignee!=="__mine__" && t.assignee!==filterAssignee) return false;
+  if(searchTerm){
+    const hay = (t.title+" "+(t.desc||"")+" "+(t.tags||[]).join(" ")).toLowerCase();
+    if(!hay.includes(searchTerm)) return false;
+  }
+  return true;
+}
+
+function renderBoard(){
+  const board = $("board");
+  board.innerHTML = "";
+  const prio = {high:0, medium:1, low:2};
+  COLUMNS.forEach(col => {
+    const colEl = document.createElement("section");
+    colEl.className = "col"; colEl.dataset.col = col.id;
+
+    const colTasks = tasks.filter(t => t.col===col.id && taskVisible(t))
+      .sort((a,b) => (prio[a.priority]-prio[b.priority]) || ((a.due||"9999") < (b.due||"9999") ? -1 : 1));
+
+    const head = document.createElement("div"); head.className="col-head";
+    const nm = document.createElement("span"); nm.textContent = col.name;
+    const ct = document.createElement("span"); ct.className="count"; ct.textContent = colTasks.length;
+    head.appendChild(nm); head.appendChild(ct);
+    colEl.appendChild(head);
+
+    const body = document.createElement("div"); body.className="col-body";
+    if(!colTasks.length){
+      const hint = document.createElement("div"); hint.className="empty-hint";
+      hint.textContent = col.id==="backlog" ? "Nothing here yet" : "—";
+      body.appendChild(hint);
+    }
+    colTasks.forEach(t => body.appendChild(cardEl(t)));
+    colEl.appendChild(body);
+
+    colEl.addEventListener("dragover", (ev)=>{ ev.preventDefault(); colEl.classList.add("dragover"); });
+    colEl.addEventListener("dragleave", ()=> colEl.classList.remove("dragover"));
+    colEl.addEventListener("drop", (ev)=>{
+      ev.preventDefault(); colEl.classList.remove("dragover");
+      const id = ev.dataTransfer.getData("text/plain");
+      const t = tasks.find(x => x.id===id);
+      if(t && canEdit(t) && t.col!==col.id){
+        updateDoc(doc(tasksCol, id), {col: col.id}).catch(console.error);
+      }
+    });
+
+    board.appendChild(colEl);
+  });
+}
+
+function cardEl(t){
+  const el = document.createElement("article");
+  el.className = "card p-"+(t.priority||"medium");
+  const editable = canEdit(t);
+  el.draggable = editable;
+  el.tabIndex = 0;
+  el.setAttribute("role","button");
+  el.setAttribute("aria-label", t.title);
+
+  const h = document.createElement("h3"); h.textContent = t.title; el.appendChild(h);
+  if(t.desc){ const d=document.createElement("p"); d.className="desc"; d.textContent=t.desc; el.appendChild(d); }
+
+  const meta = document.createElement("div"); meta.className="meta";
+  if(t.assignee){
+    const who=document.createElement("span"); who.className="who"; who.title=t.assignee;
+    const av=document.createElement("span"); av.className="avatar"; av.textContent=initials(t.assignee);
+    who.appendChild(av);
+    who.appendChild(document.createTextNode(t.assignee.split(" ")[0]));
+    meta.appendChild(who);
+  }
+  if(t.due){
+    const due=document.createElement("span");
+    due.className = "due"+(isOverdue(t)?" overdue":"");
+    due.textContent = (isOverdue(t)?"⚠ ":"")+fmtDue(t.due);
+    meta.appendChild(due);
+  }
+  if(!editable){
+    const lock=document.createElement("span"); lock.className="lock"; lock.textContent="🔒";
+    lock.title="Only the creator, assignee, or an admin can edit";
+    meta.appendChild(lock);
+  }
+  el.appendChild(meta);
+
+  if(t.tags && t.tags.length){
+    const tw=document.createElement("div"); tw.className="tags";
+    t.tags.forEach(tag => {
+      const s=document.createElement("span"); s.className="tag"; s.textContent=tag;
+      tw.appendChild(s);
+    });
+    el.appendChild(tw);
+  }
+
+  el.addEventListener("click", ()=> openTaskModal(t.id));
+  el.addEventListener("keydown", (ev)=>{
+    if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); openTaskModal(t.id); }
+  });
+  el.addEventListener("dragstart", (ev)=>{
+    ev.dataTransfer.setData("text/plain", t.id);
+    el.classList.add("dragging");
+  });
+  el.addEventListener("dragend", ()=> el.classList.remove("dragging"));
+  return el;
+}
+
+/* ---------------- task modal ---------------- */
+let editingId = null;
+
+function fillAssigneeSelect(sel, val){
+  sel.innerHTML = "";
+  const none=document.createElement("option"); none.value=""; none.textContent="Unassigned";
+  sel.appendChild(none);
+  users.forEach(u => {
+    const o=document.createElement("option"); o.value=u.name; o.textContent=u.name;
+    sel.appendChild(o);
+  });
+  sel.value = val || "";
+}
+function fillColSelect(sel, val){
+  sel.innerHTML="";
+  COLUMNS.forEach(c => {
+    const o=document.createElement("option"); o.value=c.id; o.textContent=c.name;
+    sel.appendChild(o);
+  });
+  sel.value = val || "backlog";
+}
+
+function openTaskModal(id){
+  editingId = id ?? null;
+  const t = editingId!=null ? tasks.find(x=>x.id===editingId) : null;
+  const editable = t ? canEdit(t) : true;
+
+  $("taskModalTitle").textContent = t ? "Edit task" : "New task";
+  $("roNote").hidden = editable;
+  $("tTitle").value = t ? t.title : "";
+  $("tDesc").value = t ? (t.desc||"") : "";
+  fillAssigneeSelect($("tAssignee"), t ? t.assignee : me.name);
+  $("tDue").value = t ? (t.due||"") : "";
+  $("tPriority").value = t ? (t.priority||"medium") : "medium";
+  fillColSelect($("tCol"), t ? t.col : "backlog");
+  $("tTags").value = t?.tags ? t.tags.join(", ") : "";
+  $("tCreatedBy").textContent = t ? "Created by "+t.createdBy : "";
+
+  ["tTitle","tDesc","tAssignee","tDue","tPriority","tCol","tTags"].forEach(fid => $(fid).disabled = !editable);
+  $("tSave").hidden = !editable;
+  $("tDelete").hidden = !(t && editable);
+
+  $("taskOverlay").classList.add("open");
+  if(editable) $("tTitle").focus();
+}
+function closeTaskModal(){ $("taskOverlay").classList.remove("open"); editingId=null; }
+
+function saveTask(){
+  const title = $("tTitle").value.trim();
+  if(!title){ $("tTitle").focus(); return; }
+  const tags = $("tTags").value.split(",").map(s=>s.trim()).filter(Boolean).slice(0,8);
+  const fields = {
+    title, desc: $("tDesc").value.trim(),
+    assignee: $("tAssignee").value, due: $("tDue").value,
+    priority: $("tPriority").value, col: $("tCol").value, tags
+  };
+  if(editingId!=null){
+    const t = tasks.find(x=>x.id===editingId);
+    if(!t || !canEdit(t)){ closeTaskModal(); return; }
+    updateDoc(doc(tasksCol, editingId), fields).catch(console.error);
+  }else{
+    addDoc(tasksCol, {...fields, createdBy: me.name, created: Date.now()}).catch(console.error);
+  }
+  closeTaskModal();
+}
+
+function deleteTask(){
+  if(editingId==null) return;
+  const t = tasks.find(x=>x.id===editingId);
+  if(!t || !canEdit(t)) return;
+  if(!window.confirm(`Delete "${t.title}"? This can't be undone.`)) return;
+  deleteDoc(doc(tasksCol, editingId)).catch(console.error);
+  closeTaskModal();
+}
+
+/* ---------------- members ---------------- */
+function renderMembers(){
+  const list = $("memberList");
+  list.innerHTML = "";
+  const adminCount = users.filter(u=>u.admin).length;
+  users.forEach(u => {
+    const row=document.createElement("div"); row.className="member-row";
+    const av=document.createElement("span"); av.className="avatar"; av.textContent=initials(u.name);
+    row.appendChild(av);
+    const nm=document.createElement("span"); nm.className="name"; nm.textContent=u.name;
+    row.appendChild(nm);
+    if(u.admin){
+      const b=document.createElement("span"); b.className="rolebadge"; b.textContent="Admin";
+      row.appendChild(b);
+    }
+    const sp=document.createElement("span"); sp.className="spacer"; row.appendChild(sp);
+    const isSelf = u.name===me.name;
+    const lastAdmin = u.admin && adminCount<=1;
+    if(!isSelf && !lastAdmin){
+      const rm=document.createElement("button"); rm.className="btn sm danger"; rm.textContent="Remove";
+      rm.addEventListener("click", ()=>{
+        if(!window.confirm(`Remove ${u.name} from the team? Their tasks stay on the board.`)) return;
+        deleteDoc(doc(usersCol, u.slug)).catch(console.error);
+      });
+      row.appendChild(rm);
+    }
+    list.appendChild(row);
+  });
+}
+
+function addMember(){
+  const name = $("mName").value.trim();
+  const dob = normDob($("mDob").value);
+  const err = $("mErr");
+  if(!name){ err.textContent="Enter a name."; return; }
+  if(findUser(name)){ err.textContent="A member with that name already exists."; return; }
+  if(dob.length!==8){ err.textContent="DOB must be 8 digits (DDMMYYYY)."; return; }
+  setDoc(doc(usersCol, slugify(name)), {name, dob, admin: $("mAdmin").checked})
+    .then(()=>{ err.textContent=""; })
+    .catch(e=>{ err.textContent="Couldn't save — check your connection."; console.error(e); });
+  $("mName").value=""; $("mDob").value=""; $("mAdmin").checked=false;
+}
+
+/* ---------------- backup / import ---------------- */
+function exportBoard(){
+  const d = new Date();
+  const stamp = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  const data = JSON.stringify({users, tasks}, null, 2);
+  const blob = new Blob([data], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href=url; a.download=`team-planner-${stamp}.json`;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 500);
+}
+
+async function importBoard(file){
+  let incoming;
+  try{ incoming = JSON.parse(await file.text()); }
+  catch(e){ window.alert("That file isn't valid JSON."); return; }
+  if(!incoming || !Array.isArray(incoming.tasks)){
+    window.alert("That file doesn't look like a Team Planner backup."); return;
+  }
+  const nUsers = Array.isArray(incoming.users) ? incoming.users.length : 0;
+  if(!window.confirm(`Merge ${incoming.tasks.length} tasks and ${nUsers} members from the backup into the live board?`)) return;
+  try{
+    if(Array.isArray(incoming.users)){
+      for(const u of incoming.users){
+        if(u && u.name && u.dob && !findUser(u.name)){
+          await setDoc(doc(usersCol, slugify(u.name)), {name:u.name, dob:normDob(u.dob), admin:!!u.admin});
+        }
+      }
+    }
+    for(const t of incoming.tasks){
+      if(t && t.title){
+        await addDoc(tasksCol, {
+          title:String(t.title), desc:String(t.desc||""),
+          assignee:String(t.assignee||""), createdBy:String(t.createdBy||me.name),
+          due:String(t.due||""), priority:["high","medium","low"].includes(t.priority)?t.priority:"medium",
+          col:COLUMNS.some(c=>c.id===t.col)?t.col:"backlog",
+          tags:Array.isArray(t.tags)?t.tags.map(String).slice(0,8):[],
+          created:typeof t.created==="number"?t.created:Date.now()
+        });
+      }
+    }
+  }catch(e){
+    console.error(e);
+    window.alert("Import stopped partway — check your connection and try again.");
+  }
+}
+
+/* ---------------- wire up ---------------- */
+$("loginBtn").addEventListener("click", tryLogin);
+$("loginDob").addEventListener("keydown", (ev)=>{ if(ev.key==="Enter") tryLogin(); });
+$("logoutBtn").addEventListener("click", logout);
+$("newTaskBtn").addEventListener("click", ()=> openTaskModal(null));
+$("tCancel").addEventListener("click", closeTaskModal);
+$("tSave").addEventListener("click", saveTask);
+$("tDelete").addEventListener("click", deleteTask);
+$("taskOverlay").addEventListener("click", function(ev){ if(ev.target===this) closeTaskModal(); });
+$("membersBtn").addEventListener("click", ()=>{
+  if(!me?.admin) return;
+  renderMembers(); $("mErr").textContent="";
+  $("membersOverlay").classList.add("open");
+});
+$("mClose").addEventListener("click", ()=> $("membersOverlay").classList.remove("open"));
+$("mAdd").addEventListener("click", addMember);
+$("membersOverlay").addEventListener("click", function(ev){ if(ev.target===this) this.classList.remove("open"); });
+$("exportBtn").addEventListener("click", exportBoard);
+$("importBtn").addEventListener("click", ()=> $("importFile").click());
+$("importFile").addEventListener("change", function(){
+  if(this.files?.[0]) importBoard(this.files[0]);
+  this.value = "";
+});
+$("filterAssignee").addEventListener("change", function(){ filterAssignee=this.value; renderBoard(); });
+$("searchBox").addEventListener("input", function(){ searchTerm=this.value.trim().toLowerCase(); renderBoard(); });
+document.addEventListener("keydown", (ev)=>{
+  if(ev.key==="Escape"){
+    closeTaskModal();
+    $("membersOverlay").classList.remove("open");
+  }
+});
+</script>
+</body>
+</html>
